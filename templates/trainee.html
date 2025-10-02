@@ -1,0 +1,291 @@
+{% extends "base.html" %}
+
+{% block title %}Trainee - Wearable Training System{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h2 class="mb-0">
+            <i class="bi bi-person-workspace me-2"></i>
+            Trainee Interface
+        </h2>
+        <p class="text-muted">Practice movements and receive feedback</p>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-6 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Practice Session</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">Select Template</label>
+                    <select class="form-select" id="template-select">
+                        <option value="">Loading templates...</option>
+                    </select>
+                </div>
+
+                <div class="text-center">
+                    <button class="btn btn-primary btn-lg" id="start-practice" onclick="startPractice()">
+                        <i class="bi bi-play-fill me-2"></i>
+                        Start Practice
+                    </button>
+                    <button class="btn btn-warning btn-lg d-none" id="stop-practice" onclick="stopPractice()">
+                        <i class="bi bi-stop-fill me-2"></i>
+                        Stop Practice
+                    </button>
+                </div>
+
+                <div id="practice-status" class="mt-4 d-none">
+                    <div class="alert alert-primary">
+                        <strong class="pulse">🎯 Practicing...</strong>
+                        <div class="mt-2">
+                            <small>Frames: <span id="practice-frames">0</span> | Score: <span id="live-score">--</span></small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Real-time Feedback</h5>
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-4">
+                    <div class="d-inline-block p-4 rounded-circle bg-light">
+                        <h2 class="mb-0" id="score-number">--</h2>
+                    </div>
+                    <p class="mt-2 mb-0" id="performance-level">Ready to practice</p>
+                </div>
+
+                <div id="feedback-tips" class="mb-3">
+                    <h6>Improvement Tips</h6>
+                    <p class="text-muted">Start practicing to receive feedback</p>
+                </div>
+
+                <div id="joint-errors" class="d-none">
+                    <h6>Joint Analysis</h6>
+                    <div class="row">
+                        <div class="col-12 mb-2">
+                            <small>Shoulder Pitch: <span id="shoulder-pitch-error">0.0°</span></small>
+                            <div class="progress" style="height: 4px;">
+                                <div class="progress-bar bg-success" id="shoulder-pitch-accuracy" style="width: 100%"></div>
+                            </div>
+                        </div>
+                        <div class="col-12 mb-2">
+                            <small>Wrist Pitch: <span id="wrist-pitch-error">0.0°</span></small>
+                            <div class="progress" style="height: 4px;">
+                                <div class="progress-bar bg-success" id="wrist-pitch-accuracy" style="width: 100%"></div>
+                            </div>
+                        </div>
+                        <div class="col-12 mb-2">
+                            <small>Ankle Pitch: <span id="ankle-pitch-error">0.0°</span></small>
+                            <div class="progress" style="height: 4px;">
+                                <div class="progress-bar bg-success" id="ankle-pitch-accuracy" style="width: 100%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Practice History</h5>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-md-4">
+                        <h4 class="text-primary" id="avg-score">--</h4>
+                        <small class="text-muted">Average Score</small>
+                    </div>
+                    <div class="col-md-4">
+                        <h4 class="text-success" id="best-score">--</h4>
+                        <small class="text-muted">Best Score</small>
+                    </div>
+                    <div class="col-md-4">
+                        <h4 class="text-info" id="total-sessions">0</h4>
+                        <small class="text-muted">Total Sessions</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let isPracticing = false;
+    let practiceFrames = 0;
+    let selectedTemplate = null;
+    let practiceHistory = [];
+
+    window.handleSensorData = function(data) {
+        if (isPracticing) {
+            practiceFrames++;
+            document.getElementById('practice-frames').textContent = practiceFrames;
+
+            // Evaluate every 10 frames
+            if (practiceFrames % 10 === 0) {
+                evaluateMovement();
+            }
+        }
+    };
+
+    window.handleFeedback = function(feedback) {
+        updateFeedbackDisplay(feedback);
+    };
+
+    function loadTemplates() {
+        fetch('/api/templates')
+            .then(response => response.json())
+            .then(templates => {
+                const select = document.getElementById('template-select');
+                select.innerHTML = '<option value="">Select a template...</option>';
+
+                templates.forEach(template => {
+                    const option = document.createElement('option');
+                    option.value = template;
+                    option.textContent = template;
+                    select.appendChild(option);
+                });
+            })
+            .catch(error => {
+                console.error('Error loading templates:', error);
+            });
+    }
+
+    function startPractice() {
+        selectedTemplate = document.getElementById('template-select').value;
+        if (!selectedTemplate) {
+            showNotification('Please select a template', 'error');
+            return;
+        }
+
+        isPracticing = true;
+        practiceFrames = 0;
+
+        document.getElementById('start-practice').classList.add('d-none');
+        document.getElementById('stop-practice').classList.remove('d-none');
+        document.getElementById('practice-status').classList.remove('d-none');
+        document.getElementById('joint-errors').classList.remove('d-none');
+
+        showNotification(`Practice started: ${selectedTemplate}`, 'success');
+    }
+
+    function stopPractice() {
+        if (!isPracticing) return;
+
+        isPracticing = false;
+
+        // Final evaluation
+        evaluateMovement(true);
+
+        document.getElementById('start-practice').classList.remove('d-none');
+        document.getElementById('stop-practice').classList.add('d-none');
+        document.getElementById('practice-status').classList.add('d-none');
+
+        showNotification('Practice completed', 'success');
+    }
+
+    function evaluateMovement(isFinal = false) {
+        if (!selectedTemplate) return;
+
+        const evaluationData = {
+            template_name: selectedTemplate,
+            frames_count: practiceFrames,
+            is_final: isFinal
+        };
+
+        fetch('/api/evaluate', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(evaluationData)
+        })
+        .then(response => response.json())
+        .then(feedback => {
+            updateFeedbackDisplay(feedback);
+
+            if (isFinal) {
+                practiceHistory.push({
+                    template: selectedTemplate,
+                    score: feedback.score,
+                    timestamp: Date.now()
+                });
+                updateHistoryStats();
+            }
+        })
+        .catch(error => {
+            console.error('Error evaluating movement:', error);
+        });
+    }
+
+    function updateFeedbackDisplay(feedback) {
+        const score = Math.round(feedback.score || 0);
+        const level = feedback.performance_level || 'Unknown';
+
+        document.getElementById('score-number').textContent = score;
+        document.getElementById('performance-level').textContent = level;
+
+        if (isPracticing) {
+            document.getElementById('live-score').textContent = score;
+        }
+
+        // Update tips
+        const tipsDiv = document.getElementById('feedback-tips');
+        if (feedback.tips && feedback.tips.length > 0) {
+            let html = '<h6>Improvement Tips</h6>';
+            feedback.tips.forEach(tip => {
+                html += `<div class="alert alert-warning py-2"><small><strong>${tip.joint_display_name}:</strong> ${tip.advice}</small></div>`;
+            });
+            tipsDiv.innerHTML = html;
+        } else {
+            tipsDiv.innerHTML = '<h6>Improvement Tips</h6><p class="text-success">Great job! Keep it up!</p>';
+        }
+
+        // Update joint errors
+        if (feedback.joint_errors) {
+            const joints = ['shoulder_pitch', 'wrist_pitch', 'ankle_pitch'];
+            joints.forEach((joint, index) => {
+                const error = feedback.joint_errors[index] || 0;
+                const accuracy = Math.max(0, 100 - (error / 20) * 100);
+
+                const errorEl = document.getElementById(`${joint.replace('_', '-')}-error`);
+                const accuracyEl = document.getElementById(`${joint.replace('_', '-')}-accuracy`);
+
+                if (errorEl && accuracyEl) {
+                    errorEl.textContent = `${error.toFixed(1)}°`;
+                    accuracyEl.style.width = `${accuracy}%`;
+                    accuracyEl.className = `progress-bar ${accuracy >= 80 ? 'bg-success' : accuracy >= 60 ? 'bg-warning' : 'bg-danger'}`;
+                }
+            });
+        }
+    }
+
+    function updateHistoryStats() {
+        if (practiceHistory.length === 0) return;
+
+        const scores = practiceHistory.map(session => session.score);
+        const avgScore = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+        const bestScore = Math.round(Math.max(...scores));
+
+        document.getElementById('avg-score').textContent = avgScore;
+        document.getElementById('best-score').textContent = bestScore;
+        document.getElementById('total-sessions').textContent = practiceHistory.length;
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        loadTemplates();
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+
+{% block title %}Trainer - Wearable Training System{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h2 class="mb-0">
+            <i class="bi bi-person-check me-2"></i>
+            Trainer Interface
+        </h2>
+        <p class="text-muted">Create movement templates for training</p>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-6 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Create Template</h5>
+            </div>
+            <div class="card-body">
+                <form id="template-form">
+                    <div class="mb-3">
+                        <label class="form-label">Template Name</label>
+                        <input type="text" class="form-control" id="template-name" placeholder="e.g., Arm Raise Basic" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Exercise Type</label>
+                        <select class="form-select" id="exercise-type">
+                            <option value="arm_raise">Arm Raise</option>
+                            <option value="wrist_flex">Wrist Flexion</option>
+                            <option value="ankle_flex">Ankle Flexion</option>
+                            <option value="complex">Complex Movement</option>
+                        </select>
+                    </div>
+
+                    <div class="text-center">
+                        <button type="button" class="btn btn-success btn-lg" onclick="startRecording()">
+                            <i class="bi bi-record-circle me-2"></i>
+                            Start Recording
+                        </button>
+                    </div>
+                </form>
+
+                <div id="recording-status" class="mt-4 d-none">
+                    <div class="alert alert-info">
+                        <strong class="pulse">🔴 Recording...</strong>
+                        <div class="mt-2">
+                            <small>Perform your movement now. Recording will save automatically after sufficient data.</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Live Sensor Status</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <h6>Connection Status</h6>
+                    <div id="device-status">
+                        <span class="sensor-indicator sensor-disconnected"></span>
+                        <span class="text-muted">Waiting for sensor data...</span>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <h6>Last Update</h6>
+                    <small class="text-muted" id="last-update">Never</small>
+                </div>
+
+                <div class="text-center">
+                    <button class="btn btn-outline-primary" onclick="testConnection()">
+                        <i class="bi bi-wifi me-1"></i>
+                        Test Connection
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">Templates</h5>
+                <button class="btn btn-outline-primary btn-sm" onclick="refreshTemplates()">
+                    <i class="bi bi-arrow-clockwise"></i>
+                    Refresh
+                </button>
+            </div>
+            <div class="card-body">
+                <div id="templates-list">
+                    <div class="text-center py-4">
+                        <div class="loading-spinner"></div>
+                        <p class="text-muted mt-2">Loading templates...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let isRecording = false;
+    let recordingData = [];
+
+    window.handleSensorData = function(data) {
+        document.getElementById('last-update').textContent = new Date().toLocaleTimeString();
+
+        const statusDiv = document.getElementById('device-status');
+        statusDiv.innerHTML = `
+            <span class="sensor-indicator sensor-connected"></span>
+            <span>Connected: ${data.device_id}</span>
+        `;
+
+        if (isRecording) {
+            recordingData.push(data);
+
+            // Auto-save after 50 frames (about 5 seconds at 10Hz)
+            if (recordingData.length >= 50) {
+                stopRecording();
+            }
+        }
+    };
+
+    function startRecording() {
+        const templateName = document.getElementById('template-name').value.trim();
+        if (!templateName) {
+            showNotification('Please enter a template name', 'error');
+            return;
+        }
+
+        isRecording = true;
+        recordingData = [];
+
+        document.getElementById('recording-status').classList.remove('d-none');
+        showNotification('Recording started. Perform your movement now.', 'success');
+    }
+
+    function stopRecording() {
+        if (!isRecording) return;
+
+        isRecording = false;
+        document.getElementById('recording-status').classList.add('d-none');
+
+        const templateName = document.getElementById('template-name').value.trim();
+        saveTemplate(templateName);
+    }
+
+    function saveTemplate(templateName) {
+        if (recordingData.length < 10) {
+            showNotification('Not enough data recorded. Try again.', 'error');
+            return;
+        }
+
+        const templateData = {
+            name: templateName,
+            exercise_type: document.getElementById('exercise-type').value,
+            frames_recorded: recordingData.length
+        };
+
+        fetch(`/api/templates/${encodeURIComponent(templateName)}`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(templateData)
+        })
+        .then(response => response.json())
+        .then(data => {
+            showNotification(`Template "${templateName}" saved successfully!`, 'success');
+            refreshTemplates();
+            document.getElementById('template-name').value = '';
+        })
+        .catch(error => {
+            showNotification('Error saving template', 'error');
+            console.error('Error:', error);
+        });
+    }
+
+    function refreshTemplates() {
+        const listDiv = document.getElementById('templates-list');
+        listDiv.innerHTML = '<div class="text-center py-4"><div class="loading-spinner"></div><p class="text-muted mt-2">Loading...</p></div>';
+
+        fetch('/api/templates')
+            .then(response => response.json())
+            .then(templates => {
+                if (templates.length === 0) {
+                    listDiv.innerHTML = '<p class="text-muted text-center py-4">No templates found. Create your first template above.</p>';
+                    return;
+                }
+
+                let html = '<div class="row">';
+                templates.forEach(templateName => {
+                    html += `
+                        <div class="col-md-6 col-lg-4 mb-3">
+                            <div class="card">
+                                <div class="card-body">
+                                    <h6 class="card-title">${templateName}</h6>
+                                    <button class="btn btn-outline-primary btn-sm" onclick="viewTemplate('${templateName}')">
+                                        <i class="bi bi-eye"></i> View Info
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+                html += '</div>';
+
+                listDiv.innerHTML = html;
+            })
+            .catch(error => {
+                listDiv.innerHTML = '<p class="text-danger text-center py-4">Error loading templates</p>';
+            });
+    }
+
+    function viewTemplate(templateName) {
+        fetch(`/api/templates/${encodeURIComponent(templateName)}/info`)
+            .then(response => response.json())
+            .then(data => {
+                const info = `Template: ${data.name}\nFrames: ${data.num_frames}\nDuration: ${data.duration_seconds}s\nCreated: ${new Date(data.created_at * 1000).toLocaleString()}`;
+                alert(info);
+            })
+            .catch(error => {
+                showNotification('Error loading template info', 'error');
+            });
+    }
+
+    function testConnection() {
+        const testData = {
+            id: Date.now(),
+            ts: Date.now(),
+            flex: [0.1, 0.2, 0.3, 0.4, 0.5],
+            wrist: {accel: [0, -1, 0], gyro: [Math.random() * 0.1]},
+            ankle: {accel: [0, 0, 1], gyro: [0, 0, 0]},
+            shoulder: {accel: [0, -0.8, 0.6], gyro: [0.1, 0, 0]},
+            meta: {fw: "test", sample_rate: 10, device: "trainer_test"}
+        };
+
+        fetch('/api/sensor-data', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(testData)
+        })
+        .then(response => response.json())
+        .then(data => {
+            showNotification('Test connection successful', 'success');
+        })
+        .catch(error => {
+            showNotification('Connection test failed', 'error');
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        refreshTemplates();
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,513 @@
+{% extends "base.html" %}
+
+{% block title %}Enhanced Dashboard - ML + Flex{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h2><i class="bi bi-speedometer2 me-2"></i>Enhanced Dashboard</h2>
+        <p class="text-muted">ML-powered analysis with 10-feature monitoring (5 IMU + 5 Flex)</p>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-2 mb-3">
+        <div class="stats-card text-center">
+            <div class="h2" id="frames-received">0</div>
+            <div>Frames</div>
+        </div>
+    </div>
+    <div class="col-md-2 mb-3">
+        <div class="stats-card text-center">
+            <div class="h2" id="sessions-active">0</div>
+            <div>Sessions</div>
+        </div>
+    </div>
+    <div class="col-md-2 mb-3">
+        <div class="stats-card text-center">
+            <div class="h2" id="templates-available">0</div>
+            <div>Templates</div>
+        </div>
+    </div>
+    <div class="col-md-2 mb-3">
+        <div class="stats-card text-center">
+            <div class="h2" id="ml-status">❓</div>
+            <div>ML Status</div>
+        </div>
+    </div>
+    <div class="col-md-2 mb-3">
+        <div class="stats-card text-center">
+            <div class="h2" id="features-count">10</div>
+            <div>Features</div>
+        </div>
+    </div>
+    <div class="col-md-2 mb-3">
+        <div class="stats-card text-center">
+            <div class="h2" id="uptime">0m</div>
+            <div>Uptime</div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- IMU Sensor Chart -->
+    <div class="col-lg-6 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="bi bi-cpu me-2"></i>IMU Joint Angles</h5>
+            </div>
+            <div class="card-body">
+                <div style="height:250px; width:100%; position:relative;">
+                    <canvas id="imuChart"></canvas>
+                </div>
+                <div class="mt-3">
+                    <h6>IMU Joint Status</h6>
+                    <div class="row">
+                        <div class="col-6 mb-2">
+                            <small>Shoulder P: <span id="shoulder-pitch-value">0°</span></small>
+                            <div class="progress" style="height: 6px;">
+                                <div class="progress-bar bg-primary" id="shoulder-pitch-bar" style="width:0%"></div>
+                            </div>
+                        </div>
+                        <div class="col-6 mb-2">
+                            <small>Shoulder R: <span id="shoulder-roll-value">0°</span></small>
+                            <div class="progress" style="height: 6px;">
+                                <div class="progress-bar bg-info" id="shoulder-roll-bar" style="width:0%"></div>
+                            </div>
+                        </div>
+                        <div class="col-6 mb-2">
+                            <small>Wrist P: <span id="wrist-pitch-value">0°</span></small>
+                            <div class="progress" style="height: 6px;">
+                                <div class="progress-bar bg-success" id="wrist-pitch-bar" style="width:0%"></div>
+                            </div>
+                        </div>
+                        <div class="col-6 mb-2">
+                            <small>Wrist R: <span id="wrist-roll-value">0°</span></small>
+                            <div class="progress" style="height: 6px;">
+                                <div class="progress-bar bg-warning" id="wrist-roll-bar" style="width:0%"></div>
+                            </div>
+                        </div>
+                        <div class="col-12 mb-2">
+                            <small>Ankle P: <span id="ankle-pitch-value">0°</span></small>
+                            <div class="progress" style="height: 6px;">
+                                <div class="progress-bar bg-danger" id="ankle-pitch-bar" style="width:0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flex Sensor Chart -->
+    <div class="col-lg-6 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="bi bi-hand-index me-2"></i>Flex Sensors (Fingers)</h5>
+            </div>
+            <div class="card-body">
+                <div style="height:250px; width:100%; position:relative;">
+                    <canvas id="flexChart"></canvas>
+                </div>
+                <div class="mt-3">
+                    <h6>Finger Flex Status</h6>
+                    <div class="row">
+                        <div class="col-6 mb-2">
+                            <small>Index: <span id="finger-1-value">0°</span></small>
+                            <div class="progress" style="height: 6px;">
+                                <div class="progress-bar bg-primary" id="finger-1-bar" style="width:0%"></div>
+                            </div>
+                        </div>
+                        <div class="col-6 mb-2">
+                            <small>Middle: <span id="finger-2-value">0°</span></small>
+                            <div class="progress" style="height: 6px;">
+                                <div class="progress-bar bg-success" id="finger-2-bar" style="width:0%"></div>
+                            </div>
+                        </div>
+                        <div class="col-6 mb-2">
+                            <small>Ring: <span id="finger-3-value">0°</span></small>
+                            <div class="progress" style="height: 6px;">
+                                <div class="progress-bar bg-info" id="finger-3-bar" style="width:0%"></div>
+                            </div>
+                        </div>
+                        <div class="col-6 mb-2">
+                            <small>Pinky: <span id="finger-4-value">0°</span></small>
+                            <div class="progress" style="height: 6px;">
+                                <div class="progress-bar bg-warning" id="finger-4-bar" style="width:0%"></div>
+                            </div>
+                        </div>
+                        <div class="col-12 mb-2">
+                            <small>Thumb: <span id="thumb-value">0°</span></small>
+                            <div class="progress" style="height: 6px;">
+                                <div class="progress-bar bg-danger" id="thumb-bar" style="width:0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-6 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="bi bi-gear me-2"></i>System Status</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <h6>ML Model Status</h6>
+                    <div id="ml-model-status">
+                        <span class="sensor-indicator" id="ml-indicator"></span>
+                        <span id="ml-status-text">Checking...</span>
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <h6>Recent Activity</h6>
+                    <div id="recent-activity" style="max-height:120px; overflow-y:auto;">
+                        <p class="text-muted">No recent activity</p>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-6">
+                        <button class="btn btn-primary w-100 mb-2" onclick="refreshData()">
+                            <i class="bi bi-arrow-clockwise"></i> Refresh
+                        </button>
+                    </div>
+                    <div class="col-6">
+                        <button class="btn btn-warning w-100 mb-2" onclick="testSensors()">
+                            <i class="bi bi-gear"></i> Test All
+                        </button>
+                    </div>
+                </div>
+                
+                <button class="btn btn-outline-success w-100" onclick="simulateFlexData()">
+                    <i class="bi bi-hand-index"></i> Simulate Flex Data
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="bi bi-graph-up-arrow me-2"></i>Feature Analysis</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <h6>Data Quality</h6>
+                    <div class="mb-2">
+                        <small>IMU Quality: <span id="imu-quality">0%</span></small>
+                        <div class="progress" style="height: 8px;">
+                            <div class="progress-bar bg-success" id="imu-quality-bar" style="width:0%"></div>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <small>Flex Quality: <span id="flex-quality">0%</span></small>
+                        <div class="progress" style="height: 8px;">
+                            <div class="progress-bar bg-info" id="flex-quality-bar" style="width:0%"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <h6>Live Stats</h6>
+                    <small class="text-muted">Buffer: <span id="buffer-size">0</span> frames</small><br>
+                    <small class="text-muted">Rate: <span id="data-rate">0</span> Hz</small><br>
+                    <small class="text-muted">Last: <span id="last-update">Never</span></small>
+                </div>
+                
+                <button class="btn btn-info w-100" onclick="testMLModel()">
+                    <i class="bi bi-robot"></i> Test ML Model
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h5><i class="bi bi-lightning me-2"></i>Enhanced Actions</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-3 mb-2">
+                <a href="/trainer" class="btn btn-success w-100 py-3">
+                    <i class="bi bi-person-check fs-4 d-block mb-1"></i>
+                    Create Template
+                </a>
+            </div>
+            <div class="col-md-3 mb-2">
+                <a href="/trainee" class="btn btn-primary w-100 py-3">
+                    <i class="bi bi-person-workspace fs-4 d-block mb-1"></i>
+                    ML Practice
+                </a>
+            </div>
+            <div class="col-md-3 mb-2">
+                <button class="btn btn-info w-100 py-3" onclick="showEnhancedInfo()">
+                    <i class="bi bi-cpu fs-4 d-block mb-1"></i>
+                    System Info
+                </button>
+            </div>
+            <div class="col-md-3 mb-2">
+                <button class="btn btn-warning w-100 py-3" onclick="testMLModel()">
+                    <i class="bi bi-robot fs-4 d-block mb-1"></i>
+                    Test ML Model
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let imuChart, flexChart;
+let imuData = { labels: [], datasets: [
+    { label: 'Shoulder P', data: [], borderColor: '#4f46e5', tension: 0.4 },
+    { label: 'Shoulder R', data: [], borderColor: '#06b6d4', tension: 0.4 },
+    { label: 'Wrist P', data: [], borderColor: '#10b981', tension: 0.4 },
+    { label: 'Wrist R', data: [], borderColor: '#f59e0b', tension: 0.4 },
+    { label: 'Ankle P', data: [], borderColor: '#ef4444', tension: 0.4 }
+]};
+
+let flexData = { labels: [], datasets: [
+    { label: 'Index', data: [], borderColor: '#4f46e5', tension: 0.4 },
+    { label: 'Middle', data: [], borderColor: '#10b981', tension: 0.4 },
+    { label: 'Ring', data: [], borderColor: '#06b6d4', tension: 0.4 },
+    { label: 'Pinky', data: [], borderColor: '#f59e0b', tension: 0.4 },
+    { label: 'Thumb', data: [], borderColor: '#ef4444', tension: 0.4 }
+]};
+
+let lastActivityTime = 0;
+let frameCount = 0;
+let startTime = Date.now();
+
+function initCharts() {
+    const imuCtx = document.getElementById('imuChart').getContext('2d');
+    imuChart = new Chart(imuCtx, {
+        type: 'line',
+        data: imuData,
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 0 },
+            scales: { y: { min: -180, max: 180 }},
+            plugins: { legend: { display: true, position: 'top' }}
+        }
+    });
+
+    const flexCtx = document.getElementById('flexChart').getContext('2d');
+    flexChart = new Chart(flexCtx, {
+        type: 'line',
+        data: flexData,
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 0 },
+            scales: { y: { min: 0, max: 90 }},
+            plugins: { legend: { display: true, position: 'top' }}
+        }
+    });
+}
+
+function updateCharts(jointAngles, timestamp) {
+    const time = new Date(timestamp).toLocaleTimeString();
+    
+    // Update IMU chart
+    imuData.labels.push(time);
+    imuData.datasets[0].data.push(jointAngles.shoulder_pitch || 0);
+    imuData.datasets[1].data.push(jointAngles.shoulder_roll || 0);
+    imuData.datasets[2].data.push(jointAngles.wrist_pitch || 0);
+    imuData.datasets[3].data.push(jointAngles.wrist_roll || 0);
+    imuData.datasets[4].data.push(jointAngles.ankle_pitch || 0);
+    
+    // Update flex chart
+    flexData.labels.push(time);
+    flexData.datasets[0].data.push(jointAngles.finger_1_flex || 0);
+    flexData.datasets[1].data.push(jointAngles.finger_2_flex || 0);
+    flexData.datasets[2].data.push(jointAngles.finger_3_flex || 0);
+    flexData.datasets[3].data.push(jointAngles.finger_4_flex || 0);
+    flexData.datasets[4].data.push(jointAngles.thumb_flex || 0);
+    
+    if (imuData.labels.length > 20) {
+        imuData.labels.shift();
+        flexData.labels.shift();
+        imuData.datasets.forEach(ds => ds.data.shift());
+        flexData.datasets.forEach(ds => ds.data.shift());
+    }
+    
+    imuChart.update('none');
+    flexChart.update('none');
+}
+
+function updateBars(jointAngles) {
+    const imuJoints = [
+        { name: 'shoulder_pitch', id: 'shoulder-pitch', range: 360 },
+        { name: 'shoulder_roll', id: 'shoulder-roll', range: 240 },
+        { name: 'wrist_pitch', id: 'wrist-pitch', range: 160 },
+        { name: 'wrist_roll', id: 'wrist-roll', range: 120 },
+        { name: 'ankle_pitch', id: 'ankle-pitch', range: 90 }
+    ];
+    
+    imuJoints.forEach(joint => {
+        const value = jointAngles[joint.name] || 0;
+        const percentage = Math.max(0, Math.min(100, (value + joint.range/2) / joint.range * 100));
+        document.getElementById(joint.id + '-bar').style.width = percentage + '%';
+        document.getElementById(joint.id + '-value').textContent = value.toFixed(1) + '°';
+    });
+    
+    const flexJoints = [
+        { name: 'finger_1_flex', id: 'finger-1' },
+        { name: 'finger_2_flex', id: 'finger-2' },
+        { name: 'finger_3_flex', id: 'finger-3' },
+        { name: 'finger_4_flex', id: 'finger-4' },
+        { name: 'thumb_flex', id: 'thumb' }
+    ];
+    
+    flexJoints.forEach(joint => {
+        const value = jointAngles[joint.name] || 0;
+        const percentage = Math.max(0, Math.min(100, value));
+        document.getElementById(joint.id + '-bar').style.width = percentage + '%';
+        document.getElementById(joint.id + '-value').textContent = value.toFixed(1) + '°';
+    });
+}
+
+window.handleSensorData = function(data) {
+    const now = Date.now();
+    frameCount++;
+    
+    updateCharts(data.joint_angles, data.timestamp);
+    updateBars(data.joint_angles);
+    
+    document.getElementById('buffer-size').textContent = frameCount;
+    const rate = frameCount / ((now - startTime) / 1000);
+    document.getElementById('data-rate').textContent = rate.toFixed(1);
+    document.getElementById('last-update').textContent = new Date().toLocaleTimeString();
+    
+    if (now - lastActivityTime > 3000) {
+        addActivity(`Enhanced data from ${data.device_id} (IMU + Flex)`);
+        lastActivityTime = now;
+    }
+};
+
+function addActivity(message) {
+    const div = document.getElementById('recent-activity');
+    const noMsg = div.querySelector('p.text-muted');
+    if (noMsg && noMsg.textContent === 'No recent activity') noMsg.remove();
+    
+    const item = document.createElement('div');
+    item.className = 'd-flex justify-content-between mb-1 p-2 bg-light rounded';
+    item.innerHTML = `<small>${message}</small><small>${new Date().toLocaleTimeString()}</small>`;
+    div.insertBefore(item, div.firstChild);
+    
+    const activities = div.querySelectorAll('div.d-flex');
+    if (activities.length > 3) activities[activities.length - 1].remove();
+}
+
+function refreshData() {
+    fetch('/api/system/status')
+        .then(r => r.json())
+        .then(data => {
+            document.getElementById('frames-received').textContent = data.frames_received || 0;
+            document.getElementById('sessions-active').textContent = data.sessions_active || 0;
+            document.getElementById('templates-available').textContent = data.templates_available || 0;
+            document.getElementById('features-count').textContent = data.features_count || 10;
+            document.getElementById('uptime').textContent = Math.floor((data.uptime_seconds || 0) / 60) + 'm';
+            
+            const mlEnabled = data.ml_enabled;
+            document.getElementById('ml-status').textContent = mlEnabled ? '🤖' : '❌';
+            document.getElementById('ml-indicator').className = `sensor-indicator ${mlEnabled ? 'sensor-connected' : 'sensor-disconnected'}`;
+            document.getElementById('ml-status-text').textContent = mlEnabled ? 'ML Model Active' : 'DTW Fallback';
+            
+            showNotification('Enhanced data refreshed', 'success');
+        })
+        .catch(() => showNotification('Refresh failed', 'error'));
+}
+
+function testSensors() {
+    const testData = {
+        id: Date.now(),
+        ts: Date.now(),
+        flex: [Math.random() * 0.8, Math.random() * 0.9, Math.random() * 0.7, Math.random() * 0.6, Math.random() * 0.5],
+        wrist: {accel: [Math.random() * 0.4 - 0.2, -1, Math.random() * 0.4 - 0.2], gyro: [Math.random() * 1.0 - 0.5, Math.random() * 0.8 - 0.4, Math.random() * 0.6 - 0.3]},
+        ankle: {accel: [Math.random() * 0.3 - 0.15, 0, 1], gyro: [0, 0, Math.random() * 0.5 - 0.25]},
+        shoulder: {accel: [0, -0.8, 0.6], gyro: [Math.random() * 0.4 - 0.2, 0, Math.random() * 0.3 - 0.15]},
+        meta: {fw: "test_v2", sample_rate: 10, device: "enhanced_test"}
+    };
+    
+    fetch('/api/sensor-data', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(testData)})
+    .then(() => showNotification('Enhanced test data sent (10 features)', 'success'))
+    .catch(() => showNotification('Enhanced test failed', 'error'));
+}
+
+function simulateFlexData() {
+    for (let i = 0; i < 5; i++) {
+        setTimeout(() => {
+            const flexPattern = {
+                id: Date.now() + i,
+                ts: Date.now() + i * 200,
+                flex: [
+                    0.1 + Math.sin(i * 0.5) * 0.4,
+                    0.2 + Math.sin(i * 0.3) * 0.5,
+                    0.15 + Math.sin(i * 0.4) * 0.3,
+                    0.05 + Math.sin(i * 0.6) * 0.2,
+                    0.3 + Math.sin(i * 0.2) * 0.4
+                ].map(x => Math.max(0, Math.min(1, x))),
+                wrist: {accel: [0, -1, 0], gyro: [0, 0, 0]},
+                ankle: {accel: [0, 0, 1], gyro: [0, 0, 0]}, 
+                shoulder: {accel: [0, -0.8, 0.6], gyro: [0, 0, 0]},
+                meta: {fw: "flex_sim", sample_rate: 10, device: "flex_simulator"}
+            };
+            
+            fetch('/api/sensor-data', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(flexPattern)});
+        }, i * 200);
+    }
+    
+    showNotification('Simulated flex finger movement pattern', 'info');
+}
+
+function testMLModel() {
+    fetch('/api/system/status')
+        .then(r => r.json())
+        .then(data => {
+            if (data.ml_enabled) {
+                showNotification('ML Model is active and ready for few-shot learning!', 'success');
+            } else {
+                showNotification('ML Model not available - using DTW fallback', 'warning');
+            }
+        });
+}
+
+function showEnhancedInfo() {
+    alert(`Enhanced Wearable Training System v2.0
+
+🤖 ML Features:
+• Few-shot prototypical networks
+• 10-feature analysis (5 IMU + 5 flex)
+• Real-time movement comparison
+• Intelligent feedback generation
+
+🖐️ Flex Integration:
+• 5 finger flex sensors
+• 0-90° angle mapping
+• Individual finger analysis
+• Fine motor control assessment
+
+📊 System Status:
+• Frames processed: Real-time
+• Features: 10 per frame
+• ML Status: ${document.getElementById('ml-status-text').textContent}
+• Framework: FastAPI + TensorFlow`);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    initCharts();
+    refreshData();
+    setInterval(refreshData, 30000);
+});
+</script>
+{% endblock %}
